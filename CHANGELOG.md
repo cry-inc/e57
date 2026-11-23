@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11.14] - 2026-11-23
+
+- Fix logic error for corner case in simple reader where some point attributes are in the next packet.
+- Optimized code to allow faster reading of E57 files.
+- Updated LAS dependency in tools to latest version.
+- Added parallel compression support for E57-to-LAZ example tool.
+
 ## [0.11.13] - 2026-06-17
 
 - Improved error messages (thx @chpatrick and @nh2)
