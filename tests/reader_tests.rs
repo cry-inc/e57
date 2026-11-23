@@ -1104,3 +1104,31 @@ fn file_with_extension_grouping_works() {
     let points = iter.collect::<Result<Vec<Point>>>().unwrap();
     assert_eq!(points.len(), 153);
 }
+
+#[test]
+fn packet_boundary_raw() {
+    // File contains 4 points in two packets.
+    // One attribute has 0 values in the first packet and all in the second.
+    let mut e57 = E57Reader::from_file("testdata/packet_boundary.e57").unwrap();
+    let pointclouds = e57.pointclouds();
+    assert_eq!(pointclouds.len(), 1);
+    let pc = pointclouds.first().unwrap();
+    assert_eq!(pc.records, 4);
+    let iter = e57.pointcloud_raw(pc).unwrap();
+    let points = iter.collect::<Result<Vec<RawValues>>>().unwrap();
+    assert_eq!(points.len(), 4);
+}
+
+#[test]
+fn packet_boundary_simple() {
+    // File contains 4 points in two packets.
+    // One attribute has 0 values in the first packet and all in the second.
+    let mut e57 = E57Reader::from_file("testdata/packet_boundary.e57").unwrap();
+    let pointclouds = e57.pointclouds();
+    assert_eq!(pointclouds.len(), 1);
+    let pc = pointclouds.first().unwrap();
+    assert_eq!(pc.records, 4);
+    let iter = e57.pointcloud_simple(pc).unwrap();
+    let points = iter.collect::<Result<Vec<Point>>>().unwrap();
+    assert_eq!(points.len(), 4);
+}
