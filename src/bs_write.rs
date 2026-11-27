@@ -38,24 +38,19 @@ impl ByteStreamWriteBuffer {
                 self.buffer[last_byte_index] &= mask;
             }
         } else {
-            let start_byte = self.buffer.len() - 1;
-            let start_bit = self.last_byte_bit;
-            for b in 0..bits {
-                let source_byte = b / 8;
-                let source_mask = 1 << (b % 8);
-                let source_bit = (data[source_byte] & source_mask) != 0;
-                let target_mask = if source_bit {
-                    1 << self.last_byte_bit
-                } else {
-                    0
-                };
-                let target_byte = start_byte + ((start_bit + b) / 8);
-                if target_byte >= self.buffer.len() {
-                    self.buffer.push(0);
+            let shift = self.last_byte_bit;
+            let mut remaining = bits;
+            for byte in &data[..bytes] {
+                let used = remaining.min(8);
+                let value = byte & (0xff_u8 >> (8 - used));
+                let last = self.buffer.len() - 1;
+                self.buffer[last] |= value << shift;
+                if shift + used > 8 {
+                    self.buffer.push(value >> (8 - shift));
                 }
-                self.buffer[target_byte] |= target_mask;
-                self.last_byte_bit = (self.last_byte_bit + 1) % 8;
+                remaining -= used;
             }
+            self.last_byte_bit = (shift + bits) % 8;
         }
     }
 
