@@ -1,6 +1,5 @@
 /target
 /Cargo.lock
-/todo.txt
+/todo*
 *.pdf
 *.profraw
-/cpp
