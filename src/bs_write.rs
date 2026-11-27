@@ -24,13 +24,19 @@ impl ByteStreamWriteBuffer {
     // Will return early if the data slice has insufficient size, meaning it does contain less bits than specified.
     pub fn add_bits(&mut self, data: &[u8], bits: usize) {
         let bytes = bits.div_ceil(8); // Integer division with rounding up
-        if bytes > data.len() {
+        if bits == 0 || bytes > data.len() {
             return;
         }
 
         if self.last_byte_bit == 0 {
             self.buffer.extend_from_slice(&data[..bytes]);
             self.last_byte_bit = bits % 8;
+            if self.last_byte_bit != 0 && !self.buffer.is_empty() {
+                // We need to mask the last byte if it was not complete!
+                let mask = (1 << self.last_byte_bit) - 1;
+                let last_byte_index = self.buffer.len() - 1;
+                self.buffer[last_byte_index] &= mask;
+            }
         } else {
             let start_byte = self.buffer.len() - 1;
             let start_bit = self.last_byte_bit;
@@ -157,6 +163,23 @@ mod tests {
 
         let all = buffer.get_all_bytes();
         assert_eq!(all, [0b00001101, 0b00001100, 0b00000001]);
+    }
+
+    #[test]
+    fn add_partial_bits_then_zero_bits() {
+        let mut buffer = ByteStreamWriteBuffer::new();
+        buffer.add_bits(&[0b1111_1111], 3);
+        buffer.add_bits(&[0b0000_0000], 5);
+        assert_eq!(buffer.get_all_bytes(), [0b0000_0111]);
+    }
+
+    #[test]
+    fn add_zero_bits() {
+        let mut buffer = ByteStreamWriteBuffer::new();
+        buffer.add_bits(&[255], 0);
+        assert_eq!(buffer.full_bytes(), 0);
+        assert_eq!(buffer.last_byte_bit, 0);
+        assert_eq!(buffer.get_all_bytes(), []);
     }
 
     #[test]
