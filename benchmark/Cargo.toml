@@ -1,0 +1,8 @@
+[package]
+name = "benchmark"
+edition = "2024"
+description = "Benchmarking for the E57 crate."
+
+[dependencies]
+e57 = { path = ".." }
+rand = "0.8"

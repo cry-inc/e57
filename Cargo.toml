@@ -35,4 +35,5 @@ members = [
     "tools/e57-to-pano",
     "tools/e57-to-xyz",
     "tools/e57-unpack",
+    "benchmark",
 ]
