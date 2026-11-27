@@ -1,6 +1,6 @@
 use e57::{E57Reader, E57Writer, RawValues, Record, RecordDataType, RecordName, RecordValue};
 use rand::rngs::StdRng;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -236,13 +236,13 @@ fn gen_f32_xyz_8u_rgb_16u_int(count: usize) -> (Vec<Record>, Vec<RawValues>, Str
     let points = (0..count)
         .map(|_| {
             vec![
-                RecordValue::Single(rng.gen_range(MIN_COORD as f32..=MAX_COORD as f32)),
-                RecordValue::Single(rng.gen_range(MIN_COORD as f32..=MAX_COORD as f32)),
-                RecordValue::Single(rng.gen_range(MIN_COORD as f32..=MAX_COORD as f32)),
-                RecordValue::Integer(rng.gen_range(0..=255)),
-                RecordValue::Integer(rng.gen_range(0..=255)),
-                RecordValue::Integer(rng.gen_range(0..=255)),
-                RecordValue::Integer(rng.gen_range(0..=65535)),
+                RecordValue::Single(rng.random_range(MIN_COORD as f32..=MAX_COORD as f32)),
+                RecordValue::Single(rng.random_range(MIN_COORD as f32..=MAX_COORD as f32)),
+                RecordValue::Single(rng.random_range(MIN_COORD as f32..=MAX_COORD as f32)),
+                RecordValue::Integer(rng.random_range(0..=255)),
+                RecordValue::Integer(rng.random_range(0..=255)),
+                RecordValue::Integer(rng.random_range(0..=255)),
+                RecordValue::Integer(rng.random_range(0..=65535)),
             ]
         })
         .collect();
@@ -265,13 +265,13 @@ fn gen_f64_xyz_f32_rgb_16u_int(count: usize) -> (Vec<Record>, Vec<RawValues>, St
     let points = (0..count)
         .map(|_| {
             vec![
-                RecordValue::Double(rng.gen_range(MIN_COORD..=MAX_COORD)),
-                RecordValue::Double(rng.gen_range(MIN_COORD..=MAX_COORD)),
-                RecordValue::Double(rng.gen_range(MIN_COORD..=MAX_COORD)),
-                RecordValue::Single(rng.gen_range(0.0..=1.0)),
-                RecordValue::Single(rng.gen_range(0.0..=1.0)),
-                RecordValue::Single(rng.gen_range(0.0..=1.0)),
-                RecordValue::Integer(rng.gen_range(0..=65535)),
+                RecordValue::Double(rng.random_range(MIN_COORD..=MAX_COORD)),
+                RecordValue::Double(rng.random_range(MIN_COORD..=MAX_COORD)),
+                RecordValue::Double(rng.random_range(MIN_COORD..=MAX_COORD)),
+                RecordValue::Single(rng.random_range(0.0..=1.0)),
+                RecordValue::Single(rng.random_range(0.0..=1.0)),
+                RecordValue::Single(rng.random_range(0.0..=1.0)),
+                RecordValue::Integer(rng.random_range(0..=65535)),
             ]
         })
         .collect();
@@ -328,13 +328,13 @@ fn gen_si_xyz_u8_rgb_12u_int(count: usize) -> (Vec<Record>, Vec<RawValues>, Stri
     let points = (0..count)
         .map(|_| {
             vec![
-                RecordValue::ScaledInteger(rng.gen_range(MIN_COOR_SCALED..=MAX_COOR_SCALED)),
-                RecordValue::ScaledInteger(rng.gen_range(MIN_COOR_SCALED..=MAX_COOR_SCALED)),
-                RecordValue::ScaledInteger(rng.gen_range(MIN_COOR_SCALED..=MAX_COOR_SCALED)),
-                RecordValue::Integer(rng.gen_range(0..=255)),
-                RecordValue::Integer(rng.gen_range(0..=255)),
-                RecordValue::Integer(rng.gen_range(0..=255)),
-                RecordValue::Integer(rng.gen_range(0..=4095)),
+                RecordValue::ScaledInteger(rng.random_range(MIN_COOR_SCALED..=MAX_COOR_SCALED)),
+                RecordValue::ScaledInteger(rng.random_range(MIN_COOR_SCALED..=MAX_COOR_SCALED)),
+                RecordValue::ScaledInteger(rng.random_range(MIN_COOR_SCALED..=MAX_COOR_SCALED)),
+                RecordValue::Integer(rng.random_range(0..=255)),
+                RecordValue::Integer(rng.random_range(0..=255)),
+                RecordValue::Integer(rng.random_range(0..=255)),
+                RecordValue::Integer(rng.random_range(0..=4095)),
             ]
         })
         .collect();

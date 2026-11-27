@@ -5,4 +5,4 @@ description = "Benchmarking for the E57 crate."
 
 [dependencies]
 e57 = { path = ".." }
-rand = "0.8"
+rand = "0.10"
