@@ -20,10 +20,16 @@ impl ByteStreamWriteBuffer {
         }
     }
 
+    // Adds the number of specified bits from the data slice to the buffer.
+    // Will return early if the data slice has insufficient size, meaning it does contain less bits than specified.
     pub fn add_bits(&mut self, data: &[u8], bits: usize) {
+        let bytes = bits.div_ceil(8); // Integer division with rounding up
+        if bytes > data.len() {
+            return;
+        }
+
         if self.last_byte_bit == 0 {
-            let to_append = bits.div_ceil(8); // Integer division with rounding up
-            self.buffer.extend_from_slice(&data[..to_append]);
+            self.buffer.extend_from_slice(&data[..bytes]);
             self.last_byte_bit = bits % 8;
         } else {
             let start_byte = self.buffer.len() - 1;
@@ -151,5 +157,24 @@ mod tests {
 
         let all = buffer.get_all_bytes();
         assert_eq!(all, [0b00001101, 0b00001100, 0b00000001]);
+    }
+
+    #[test]
+    fn add_bits_with_insufficient_data_when_aligned() {
+        let mut buffer = ByteStreamWriteBuffer::new();
+        buffer.add_bits(&[], 1);
+        assert_eq!(buffer.full_bytes(), 0);
+        assert_eq!(buffer.last_byte_bit, 0);
+        assert_eq!(buffer.get_all_bytes(), []);
+    }
+
+    #[test]
+    fn add_bits_with_insufficient_data_when_unaligned() {
+        let mut buffer = ByteStreamWriteBuffer::new();
+        buffer.add_bits(&[0b0000_0101], 3);
+        buffer.add_bits(&[], 1);
+        assert_eq!(buffer.full_bytes(), 0);
+        assert_eq!(buffer.last_byte_bit, 3);
+        assert_eq!(buffer.get_all_bytes(), [0b0000_0101]);
     }
 }
