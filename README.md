@@ -22,11 +22,13 @@ but for that use case the LAS/LAZ file format is more commonly used.
 Read the [CHANGELOG.md](CHANGELOG.md) file for a list of all released versions and their corresponding changes.
 
 ## Known Limitations
-* Does not support point grouping
+* Does ignore point grouping
 * Does ignore index packets
 * Does not support point attributes of type string
 
-## Please report incompatible files!
+Let me know if your use case needs one of the features above.
+
+## Report incompatible files!
 If you found an E57 file that can be read with other software but produces an error with this crate,
 please let me know and create an issue on Github.
 The same applies for E57 files that were created by this library and are not correctly read by this or any other software.
@@ -62,7 +64,7 @@ but also as a set of usefuls tools when working with E57 files:
 The E57 file format is well established for exchanging data produced by terrestrial lasers scanners.
 However, there are not many implementations that can read and write this file format.
 Most applications use the original C++ reference implementation (see http://www.libe57.org/)
-or the well maintained fork from Andy Maloney (see https://github.com/asmaloney/libE57Format).
+or the well-maintained fork from Andy Maloney (see https://github.com/asmaloney/libE57Format).
 
 I thought it would be nice to have a pure Rust solution without any unsafe code.
 In my opinion Rust is an excellent choice for parsers of untrusted data,
