@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.11.15] - 2026-12-01
+
+- Optimized code to allow faster writing of some E57 files with (scaled) integer data.
+- Fixed a bug for E57 files with an empty creationDateTime tag (see issue #22, thx to @m-k-jp).
+- Fixed handling of some unexpected edge cases in the byte stream writing code.
+- Added new writer and reader benchmark for performance analysis over time (not part of the library itself).
+
 ## [0.11.14] - 2026-11-23
 
 - Fix logic error for corner case in simple reader where some point attributes are in the next packet.
