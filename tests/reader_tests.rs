@@ -1132,3 +1132,16 @@ fn packet_boundary_simple() {
     let points = iter.collect::<Result<Vec<Point>>>().unwrap();
     assert_eq!(points.len(), 4);
 }
+
+#[test]
+fn empty_creation_date_time() {
+    // XML contains an empty creation date time in the root and its expected children as siblings
+    let mut e57 = E57Reader::from_file("testdata/empty_creation_date_time.e57").unwrap();
+    let pointclouds = e57.pointclouds();
+    assert_eq!(pointclouds.len(), 1);
+    let pc = pointclouds.first().unwrap();
+    assert_eq!(pc.records, 2090);
+    let iter = e57.pointcloud_simple(pc).unwrap();
+    let points = iter.collect::<Result<Vec<Point>>>().unwrap();
+    assert_eq!(points.len(), 2090);
+}
