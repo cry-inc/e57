@@ -13,15 +13,20 @@ pub struct DateTime {
 
 impl DateTime {
     pub(crate) fn from_node(node: &Node) -> Result<Option<Self>> {
-        let gps_time_text = node
+        let Some(gps_time_node) = node
             .children()
             .find(|n| n.has_tag_name("dateTimeValue") && n.attribute("type") == Some("Float"))
-            .invalid_err("Unable to find XML tag 'dateTimeValue' with type 'Float'")?
-            .text();
-        let gps_time = if let Some(text) = gps_time_text {
+        else {
+            // Some writers produce empty date time structures without a dateTimeValue child.
+            // Other E57 readers accept such files, so we treat them like a missing date time.
+            return Ok(None);
+        };
+
+        let gps_time = if let Some(text) = gps_time_node.text() {
             text.parse::<f64>()
                 .invalid_err("Failed to parse inner text of XML tag 'dateTimeValue' as double")?
         } else {
+            // If there is content, we return with missing date time.
             return Ok(None);
         };
 
@@ -31,6 +36,7 @@ impl DateTime {
         let atomic_reference = if let Some(node) = atomic_reference_node {
             node.text().unwrap_or("0").trim() == "1"
         } else {
+            // Missing attribute leads to missing date time.
             return Ok(None);
         };
 
