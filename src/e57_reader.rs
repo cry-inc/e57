@@ -9,6 +9,7 @@ use crate::Extension;
 use crate::Header;
 use crate::Image;
 use crate::PointCloud;
+use crate::PointCloudReaderParallelSimple;
 use crate::PointCloudReaderRaw;
 use crate::PointCloudReaderSimple;
 use crate::Result;
@@ -19,6 +20,7 @@ use std::io::Read;
 use std::io::Seek;
 use std::io::Write;
 use std::path::Path;
+use std::path::PathBuf;
 
 const MAX_XML_SIZE: usize = 1024 * 1024 * 50;
 
@@ -31,6 +33,7 @@ pub struct E57Reader<T: Read + Seek> {
     pointclouds: Vec<PointCloud>,
     images: Vec<Image>,
     extensions: Vec<Extension>,
+    path: Option<PathBuf>,
 }
 
 impl<T: Read + Seek> E57Reader<T> {
@@ -64,6 +67,7 @@ impl<T: Read + Seek> E57Reader<T> {
             pointclouds,
             images,
             extensions,
+            path: None,
         })
     }
 
@@ -115,6 +119,19 @@ impl<T: Read + Seek> E57Reader<T> {
     /// In most scenarios the simple iterator is the better choice.
     pub fn pointcloud_raw(&mut self, pc: &PointCloud) -> Result<PointCloudReaderRaw<'_, T>> {
         PointCloudReaderRaw::new(pc, &mut self.reader)
+    }
+
+    /// Returns a parallel version of the simple point cloud iterator.
+    ///
+    /// It provides the same points and options as [`E57Reader::pointcloud_simple`],
+    /// but uses a multithreaded pipeline internally to speed up reading bigger point clouds.
+    /// Since the pipeline threads require their own data source, this is only supported
+    /// for readers that were created with [`E57Reader::from_file`].
+    pub fn pointcloud_simple_mt(&self, pc: &PointCloud) -> Result<PointCloudReaderParallelSimple> {
+        let path = self.path.as_ref().invalid_err(
+            "The parallel iterator requires a reader that was created from a file path",
+        )?;
+        PointCloudReaderParallelSimple::from_file(path, pc)
     }
 
     /// Returns a list of all image descriptors in the file.
@@ -216,12 +233,15 @@ impl<T: Read + Seek> E57Reader<T> {
 impl E57Reader<BufReader<File>> {
     /// Creates an E57 instance from a Path.
     pub fn from_file(path: impl AsRef<Path>) -> Result<Self> {
-        let file = File::open(path).read_err("Unable to open file")?;
+        let path = path.as_ref().to_path_buf();
+        let file = File::open(&path).read_err("Unable to open file")?;
 
         // Use a bigger buffer than the 8 KB default to reduce
         // the number of syscalls when reading big files sequentially.
         let reader = BufReader::with_capacity(256 * 1024, file);
 
-        Self::new(reader)
+        let mut reader = Self::new(reader)?;
+        reader.path = Some(path);
+        Ok(reader)
     }
 }

@@ -12,6 +12,19 @@ impl ByteStreamReadBuffer {
         }
     }
 
+    /// Creates a buffer from already available data that starts at the given bit offset.
+    pub fn from_parts(buffer: Vec<u8>, bit_offset: usize) -> Self {
+        Self {
+            buffer,
+            offset: bit_offset,
+        }
+    }
+
+    /// Extracts the internal buffer to allow reusing the allocated memory.
+    pub fn into_buffer(self) -> Vec<u8> {
+        self.buffer
+    }
+
     /// Append bytes read from a reader to the end of the stream.
     /// Reads directly into the internal buffer to avoid
     /// an extra copy through an intermediate buffer.
