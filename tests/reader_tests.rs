@@ -219,6 +219,104 @@ fn simple_iterator() {
 }
 
 #[test]
+fn parallel_simple_iterator() {
+    let files = [
+        "testdata/tinyCartesianFloatRgb.e57",
+        "testdata/bunnyDouble.e57",
+        "testdata/bunnyFloat.e57",
+        "testdata/bunnyInt19.e57",
+        "testdata/bunnyInt21.e57",
+        "testdata/bunnyInt24.e57",
+        "testdata/bunnyInt32.e57",
+        "testdata/tiny_spherical.e57",
+        "testdata/tiny_pc_and_images.e57",
+        "testdata/integer_intensity.e57",
+        "testdata/scaled_integer_intensity.e57",
+        "testdata/cartesian_invalid_state_single.e57",
+        "testdata/original_guids.e57",
+        "testdata/las2e57_no_images_tag.e57",
+    ];
+    for file in files {
+        let mut reader = E57Reader::from_file(file).unwrap();
+        for pc in reader.pointclouds() {
+            let expected: Vec<Point> = reader
+                .pointcloud_simple(&pc)
+                .unwrap()
+                .map(|p| p.unwrap())
+                .collect();
+            let actual: Vec<Point> = reader
+                .pointcloud_simple_mt(&pc)
+                .unwrap()
+                .map(|p| p.unwrap())
+                .collect();
+            assert_eq!(expected.len(), pc.records as usize, "{file}");
+            assert_eq!(actual.len(), expected.len(), "{file}");
+            for (a, e) in actual.iter().zip(expected.iter()) {
+                assert_eq!(a.cartesian, e.cartesian, "{file}");
+                assert_eq!(a.spherical, e.spherical, "{file}");
+                assert_eq!(a.color, e.color, "{file}");
+                assert_eq!(a.intensity, e.intensity, "{file}");
+                assert_eq!(a.row, e.row, "{file}");
+                assert_eq!(a.column, e.column, "{file}");
+            }
+        }
+    }
+}
+
+#[test]
+fn parallel_simple_iterator_options() {
+    let file = "testdata/tiny_spherical.e57";
+    let mut reader = E57Reader::from_file(file).unwrap();
+    let pcs = reader.pointclouds();
+    let pc = pcs.first().unwrap();
+
+    let mut expected_iter = reader.pointcloud_simple(pc).unwrap();
+    expected_iter.spherical_to_cartesian(false);
+    expected_iter.cartesian_to_spherical(true);
+    expected_iter.intensity_to_color(false);
+    expected_iter.normalize_intensity(false);
+    expected_iter.normalize_color(false);
+    expected_iter.apply_pose(false);
+    let expected: Vec<Point> = expected_iter.map(|p| p.unwrap()).collect();
+
+    let mut actual_iter = reader.pointcloud_simple_mt(pc).unwrap();
+    actual_iter.spherical_to_cartesian(false);
+    actual_iter.cartesian_to_spherical(true);
+    actual_iter.intensity_to_color(false);
+    actual_iter.normalize_intensity(false);
+    actual_iter.normalize_color(false);
+    actual_iter.apply_pose(false);
+    let actual: Vec<Point> = actual_iter.map(|p| p.unwrap()).collect();
+
+    assert_eq!(actual.len(), expected.len());
+    for (a, e) in actual.iter().zip(expected.iter()) {
+        assert_eq!(a.cartesian, e.cartesian);
+        assert_eq!(a.spherical, e.spherical);
+        assert_eq!(a.color, e.color);
+        assert_eq!(a.intensity, e.intensity);
+    }
+}
+
+#[test]
+fn parallel_simple_iterator_size_hint_and_abort() {
+    let file = "testdata/tinyCartesianFloatRgb.e57";
+    let reader = E57Reader::from_file(file).unwrap();
+    let pcs = reader.pointclouds();
+    let pc = pcs.first().unwrap();
+    let mut iter = reader.pointcloud_simple_mt(pc).unwrap();
+
+    // Hint at the beginning returns all points
+    assert_eq!(iter.size_hint(), (2090, Some(2090)));
+
+    // Hint is correctly updated after we consumed one point
+    iter.next().unwrap().unwrap();
+    assert_eq!(iter.size_hint(), (2089, Some(2089)));
+
+    // Dropping the iterator early must shut down the pipeline
+    drop(iter);
+}
+
+#[test]
 fn iterator_size_hint() {
     let file = "testdata/tinyCartesianFloatRgb.e57";
     let mut reader = E57Reader::from_file(file).unwrap();

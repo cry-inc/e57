@@ -62,6 +62,8 @@ struct BenchmarkResult {
     read_raw_mpts: f64,
     read_simple_dur: f64,
     read_simple_mpts: f64,
+    read_simple_mt_dur: f64,
+    read_simple_mt_mpts: f64,
 }
 
 /// Runs a benchmark to write and then read the collected data.
@@ -94,6 +96,14 @@ fn single_benchmark(
         "Read {count} simple points for {name} in {read_simple_dur:.3} seconds ({read_simple_mpts:.3} Mpts/s)"
     );
 
+    let start = std::time::Instant::now();
+    read_single_simple_mt(&path);
+    let read_simple_mt_dur = start.elapsed().as_secs_f64();
+    let read_simple_mt_mpts = (count as f64) / read_simple_mt_dur / 1_000_000.0;
+    println!(
+        "Read {count} simple MT points for {name} in {read_simple_mt_dur:.3} seconds ({read_simple_mt_mpts:.3} Mpts/s)"
+    );
+
     std::fs::remove_file(path).unwrap();
 
     BenchmarkResult {
@@ -105,6 +115,8 @@ fn single_benchmark(
         read_raw_mpts,
         read_simple_dur,
         read_simple_mpts,
+        read_simple_mt_dur,
+        read_simple_mt_mpts,
     }
 }
 
@@ -140,6 +152,19 @@ fn read_single_simple(file: &Path) {
     let pcs = reader.pointclouds();
     for pc in pcs {
         let pc_reader = reader.pointcloud_simple(&pc).unwrap();
+        for p in pc_reader {
+            let p = p.unwrap();
+            std::hint::black_box(p);
+        }
+    }
+}
+
+/// Reads an E57 file with all simple point values from the MT reader
+fn read_single_simple_mt(file: &Path) {
+    let reader = E57Reader::from_file(file).unwrap();
+    let pcs = reader.pointclouds();
+    for pc in pcs {
+        let pc_reader = reader.pointcloud_simple_mt(&pc).unwrap();
         for p in pc_reader {
             let p = p.unwrap();
             std::hint::black_box(p);
@@ -183,7 +208,7 @@ fn add_result_to_history(results: Vec<BenchmarkResult>) {
 
     // Ensure file exists with header
     if !path.exists() {
-        let header = "ts,commit,name,point_count,write_dur,write_mpts,read_raw_dur,read_raw_mpts,read_simple_dur,read_simple_mpts\n";
+        let header = "ts,commit,name,point_count,write_dur,write_mpts,read_raw_dur,read_raw_mpts,read_simple_dur,read_simple_mpts,read_simple_mt_dur,read_simple_mt_mpts\n";
         std::fs::write(&path, header).unwrap();
     }
 
@@ -207,7 +232,7 @@ fn add_result_to_history(results: Vec<BenchmarkResult>) {
     for result in results {
         writeln!(
             file,
-            "{ts},{commit},{},{},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6}",
+            "{ts},{commit},{},{},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6}",
             result.name,
             result.point_count,
             result.write_dur,
@@ -216,6 +241,8 @@ fn add_result_to_history(results: Vec<BenchmarkResult>) {
             result.read_raw_mpts,
             result.read_simple_dur,
             result.read_simple_mpts,
+            result.read_simple_mt_dur,
+            result.read_simple_mt_mpts,
         )
         .unwrap();
     }
