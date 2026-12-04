@@ -7,11 +7,15 @@ use crate::crc32::Crc32;
 
 const PAGE_SIZE: u64 = 1024;
 const CRC_SIZE: u64 = 4;
+const MAX_PENDING_PAGES: usize = 256;
 const PAGE_PAYLOAD_SIZE: usize = (PAGE_SIZE - CRC_SIZE) as usize;
 
 pub struct PagedWriter<T: Write + Read + Seek> {
     writer: T,
     offset: usize,
+    page_start: u64,
+    file_size: u64,
+    pending_pages: Vec<u8>,
     page_buffer: [u8; PAGE_SIZE as usize],
 
     #[cfg(not(feature = "crc32c"))]
@@ -30,6 +34,9 @@ impl<T: Write + Read + Seek> PagedWriter<T> {
         Ok(Self {
             writer,
             offset: 0,
+            page_start: 0,
+            file_size: 0,
+            pending_pages: Vec::with_capacity(PAGE_SIZE as usize * MAX_PENDING_PAGES),
             page_buffer: [0_u8; PAGE_SIZE as usize],
 
             #[cfg(not(feature = "crc32c"))]
@@ -39,11 +46,7 @@ impl<T: Write + Read + Seek> PagedWriter<T> {
 
     /// Get the current physical offset in the file.
     pub fn physical_position(&mut self) -> Result<u64> {
-        let pos = self
-            .writer
-            .stream_position()
-            .read_err("Failed to get position from writer")?;
-        Ok(pos + self.offset as u64)
+        Ok(self.page_start + self.offset as u64)
     }
 
     /// Seek to a specific physical offset in the file.
@@ -76,6 +79,8 @@ impl<T: Write + Read + Seek> PagedWriter<T> {
             .write_err("Failed to seek back to page start after reading existing data")?;
 
         self.offset = offset;
+        self.page_start = page_phys_offset;
+        self.file_size = end;
 
         Ok(())
     }
@@ -140,19 +145,40 @@ impl<T: Write + Read + Seek> Write for PagedWriter<T> {
             #[cfg(feature = "crc32c")]
             let crc = crc32c::crc32c(&self.page_buffer[..PAGE_PAYLOAD_SIZE]);
 
+            // Add CRC checksum to page
             self.page_buffer[PAGE_PAYLOAD_SIZE..].copy_from_slice(&crc.to_be_bytes());
-            self.writer.write_all(&self.page_buffer)?;
 
-            let page_phys_offset = self.writer.stream_position()?;
+            // Add new page to pending pages buffer and check if we need to flush
+            self.pending_pages.extend_from_slice(&self.page_buffer);
+            if self.pending_pages.len() >= PAGE_SIZE as usize * MAX_PENDING_PAGES {
+                self.writer.write_all(&self.pending_pages)?;
+                self.pending_pages.clear();
+            }
+
+            self.page_start += PAGE_SIZE;
+            self.file_size = self.file_size.max(self.page_start);
             self.offset = 0;
-            self.read_current_page()?;
-            self.writer.seek(SeekFrom::Start(page_phys_offset))?;
+            if self.page_start < self.file_size {
+                // Next page is in existing file data, flush all pending pages
+                // and read read existing data into the current page buffer.
+                self.writer.write_all(&self.pending_pages)?;
+                self.pending_pages.clear();
+                self.read_current_page()?;
+                self.writer.seek(SeekFrom::Start(self.page_start))?;
+            } else {
+                // Next page is new after the file end
+                self.page_buffer.fill(0);
+            }
         }
         Ok(writeable_bytes)
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
-        // If the page buffer is empty we do not need to persist it
+        // First flush all pending complete pages
+        self.writer.write_all(&self.pending_pages)?;
+        self.pending_pages.clear();
+
+        // Then we flush all partial pages
         if self.offset > 0 {
             // Store start position in current page
             let pos = self.writer.stream_position()?;
@@ -169,6 +195,7 @@ impl<T: Write + Read + Seek> Write for PagedWriter<T> {
             self.page_buffer[PAGE_PAYLOAD_SIZE..].copy_from_slice(&crc.to_be_bytes());
             self.writer.write_all(&self.page_buffer)?;
 
+            self.file_size = self.file_size.max(pos + PAGE_SIZE);
             // Seek back to start position
             self.writer.seek(SeekFrom::Start(pos))?;
         }
@@ -228,6 +255,8 @@ mod tests {
         for byte in content.iter().take(PAGE_PAYLOAD_SIZE).skip(3) {
             assert_eq!(*byte, 0_u8);
         }
+
+        // Check CRC of the page
         assert_eq!(&content[PAGE_PAYLOAD_SIZE..], &[156, 69, 208, 231]);
 
         remove_file(path).unwrap();
