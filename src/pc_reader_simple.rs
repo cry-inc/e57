@@ -442,11 +442,13 @@ fn convert_to_cartesian(p: &mut Point) {
     } = p.spherical
     {
         // Convert valid spherical coordinate to valid Cartesian coordinate
-        let cos_ele = f64::cos(elevation);
+        let (sin_ele, cos_ele) = elevation.sin_cos();
+        let (sin_azi, cos_azi) = azimuth.sin_cos();
+        let r_cos_ele = range * cos_ele;
         p.cartesian = CartesianCoordinate::Valid {
-            x: range * cos_ele * f64::cos(azimuth),
-            y: range * cos_ele * f64::sin(azimuth),
-            z: range * f64::sin(elevation),
+            x: r_cos_ele * cos_azi,
+            y: r_cos_ele * sin_azi,
+            z: range * sin_ele,
         };
         return;
     }
@@ -455,11 +457,12 @@ fn convert_to_cartesian(p: &mut Point) {
         // Do nothing if there is already a valid direction
     } else if let SphericalCoordinate::Direction { azimuth, elevation } = p.spherical {
         // Convert spherical direction coordinate to Cartesian direction
-        let cos_ele = f64::cos(elevation);
+        let (sin_ele, cos_ele) = elevation.sin_cos();
+        let (sin_azi, cos_azi) = azimuth.sin_cos();
         p.cartesian = CartesianCoordinate::Direction {
-            x: 1.0 * cos_ele * f64::cos(azimuth),
-            y: 1.0 * cos_ele * f64::sin(azimuth),
-            z: 1.0 * f64::sin(elevation),
+            x: cos_ele * cos_azi,
+            y: cos_ele * sin_azi,
+            z: sin_ele,
         };
     }
 }
@@ -740,6 +743,80 @@ mod tests {
             assert!((z - cartesian[2]).abs() < 0.00001);
         } else {
             panic!("All points must be valid")
+        }
+    }
+
+    #[test]
+    fn spherical_to_cartesian_parity() {
+        let angles = [
+            -PI,
+            -2.0 * PI / 3.0,
+            -PI / 2.0,
+            -PI / 4.0,
+            -0.37,
+            0.0,
+            0.51,
+            PI / 4.0,
+            PI / 2.0,
+            2.5,
+            PI,
+        ];
+        let ranges = [0.0, 0.25, 1.0, 17.5, 1234.5678];
+
+        for &range in &ranges {
+            for &azimuth in &angles {
+                for &elevation in &angles {
+                    let mut valid_pt = Point {
+                        cartesian: CartesianCoordinate::Invalid,
+                        spherical: SphericalCoordinate::Valid {
+                            range,
+                            azimuth,
+                            elevation,
+                        },
+                        color: None,
+                        intensity: None,
+                        row: -1,
+                        column: -1,
+                    };
+                    convert_to_cartesian(&mut valid_pt);
+
+                    let ref_cos_ele = f64::cos(elevation);
+                    let ref_x = range * ref_cos_ele * f64::cos(azimuth);
+                    let ref_y = range * ref_cos_ele * f64::sin(azimuth);
+                    let ref_z = range * f64::sin(elevation);
+
+                    if let CartesianCoordinate::Valid { x, y, z } = valid_pt.cartesian {
+                        let tol = 1e-12 * range.max(1.0);
+                        assert!((x - ref_x).abs() <= tol);
+                        assert!((y - ref_y).abs() <= tol);
+                        assert!((z - ref_z).abs() <= tol);
+                    } else {
+                        panic!("Expected valid Cartesian coordinate");
+                    }
+
+                    let mut dir_pt = Point {
+                        cartesian: CartesianCoordinate::Invalid,
+                        spherical: SphericalCoordinate::Direction { azimuth, elevation },
+                        color: None,
+                        intensity: None,
+                        row: -1,
+                        column: -1,
+                    };
+                    convert_to_cartesian(&mut dir_pt);
+
+                    let ref_dx = ref_cos_ele * f64::cos(azimuth);
+                    let ref_dy = ref_cos_ele * f64::sin(azimuth);
+                    let ref_dz = f64::sin(elevation);
+
+                    if let CartesianCoordinate::Direction { x, y, z } = dir_pt.cartesian {
+                        assert!((x - ref_dx).abs() <= 1e-12);
+                        assert!((y - ref_dy).abs() <= 1e-12);
+                        assert!((z - ref_dz).abs() <= 1e-12);
+                    } else {
+                        panic!("Expected direction Cartesian coordinate");
+                    }
+                }
+            }
         }
     }
 }
