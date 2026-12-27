@@ -36,7 +36,6 @@ const fn build_tables() -> [[u32; 256]; 8] {
 }
 
 /// Simple CRC 32 ISCSI/Castagnoli implementation using slicing-by-8.
-/// This code is based on the SW fallback of <https://github.com/zowens/crc32c>.
 pub struct Crc32;
 
 impl Crc32 {
@@ -80,6 +79,7 @@ impl Crc32 {
 mod tests {
     use super::*;
 
+    // Simple but slow reference implementation to compare against
     fn reference_crc32c(data: &[u8]) -> u32 {
         let mut table = [0_u32; 256];
         for (i, slot) in table.iter_mut().enumerate() {
