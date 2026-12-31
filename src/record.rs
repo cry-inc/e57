@@ -384,7 +384,7 @@ impl Display for RecordValue {
 
 #[inline]
 fn serialize_integer(value: i64, min: i64, max: i64, buffer: &mut ByteStreamWriteBuffer) {
-    let uint = (value - min) as u64;
+    let uint = (value as i128 - min as i128) as u64;
     let data = uint.to_le_bytes();
     let bits = integer_bits(min, max);
     buffer.add_bits(&data, bits);
@@ -594,4 +594,25 @@ impl Record {
         name: RecordName::Intensity,
         data_type: RecordDataType::UNIT_F32,
     };
+}
+
+#[cfg(test)]
+mod integer_encoding_regression_tests {
+    use super::*;
+    use crate::bs_write::ByteStreamWriteBuffer;
+
+    #[test]
+    fn writes_integer_range_crossing_i64_zero_without_overflow() {
+        let data_type = RecordDataType::Integer {
+            min: i64::MIN,
+            max: 0,
+        };
+        let mut buffer = ByteStreamWriteBuffer::new();
+
+        data_type
+            .write(&RecordValue::Integer(0), &mut buffer)
+            .unwrap();
+
+        assert_eq!(buffer.get_all_bytes(), [0, 0, 0, 0, 0, 0, 0, 0x80]);
+    }
 }
