@@ -69,8 +69,9 @@ impl ByteStreamReadBuffer {
             return;
         }
 
-        if self.offset.is_multiple_of(8) && bits.is_multiple_of(8) {
-            // Fast path for byte-aligned values without bit shifting
+        // For one to three bytes, the accumulator below avoids a variable-size
+        // copy per value. Keep the aligned path for wider values like f32 and f64.
+        if bits >= 32 && self.offset.is_multiple_of(8) && bits.is_multiple_of(8) {
             let size = bits / 8;
             let start = self.offset / 8;
             let end = start + count * size;
@@ -192,13 +193,30 @@ mod tests {
 
     #[test]
     fn extract_all_aligned() {
-        // Byte-aligned fast path with 16 bit values
+        // Byte-aligned 16-bit values with one trailing byte
         let mut bs = ByteStreamReadBuffer::new();
         append(&mut bs, &[0x01, 0x00, 0xff, 0xff, 0x34, 0x12, 0x99]);
         let mut values = Vec::new();
         bs.extract_all(16, |v| values.push(v));
         assert_eq!(values, [0x0001, 0xffff, 0x1234]);
         assert_eq!(bs.available(), 8);
+    }
+
+    #[test]
+    fn extract_all_aligned_across_appends() {
+        let mut bs = ByteStreamReadBuffer::new();
+        let mut values = Vec::new();
+        append(&mut bs, &[0x80, 0xff]);
+        bs.extract_all(8, |v| values.push(v));
+
+        append(&mut bs, &[1, 2, 3, 4, 5]);
+        bs.extract_all(24, |v| values.push(v));
+        assert_eq!(bs.available(), 16);
+
+        append(&mut bs, &[6]);
+        bs.extract_all(24, |v| values.push(v));
+        assert_eq!(values, [0x80, 0xff, 0x030201, 0x060504]);
+        assert_eq!(bs.available(), 0);
     }
 
     #[test]
